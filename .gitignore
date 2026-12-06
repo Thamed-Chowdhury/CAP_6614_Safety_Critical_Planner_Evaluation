@@ -1,0 +1,29 @@
+# Python / editors
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Job logs (all sbatch files write to logs/ under the submission directory)
+logs/
+*.out
+*.log
+
+# Data, checkpoints and run outputs: created by the pipeline, never committed
+cap6614/WoTE_assets/
+cap6614/results/
+cap6614/data/lidar_dl/
+cap6614/waymo/data/*
+!cap6614/waymo/data/README.md
+cap6614/waymo/dumps/
+cap6614/waymo/results/
+cap6614/waymo/logs/
+cap6614/figures/figures/
+cross_paradigm/assets/
+cross_paradigm/results/
+cross_paradigm/dumps/
+
+# Secrets
+*token*.txt
+.env
