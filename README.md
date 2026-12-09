@@ -119,15 +119,39 @@ Camera images and maps: nuPlan / OpenScene, CC BY-NC-SA 4.0.
 ## Contents
 
 - [Key findings](#key-findings)
+- [Quick guide for graders](#quick-guide-for-graders)
 - [Repository layout](#repository-layout)
 - [Installation](#installation)
 - [Data, checkpoints and devkit](#data-checkpoints-and-devkit)
+- [Training and inference](#training-and-inference)
 - [Running the navtest study](#running-the-navtest-study)
 - [Running the Waymo transfer](#running-the-waymo-transfer)
 - [Expected outputs and results](#expected-outputs-and-results)
 - [Configuration, seeds and determinism](#configuration-seeds-and-determinism)
 - [What we wrote and what we reused](#what-we-wrote-and-what-we-reused)
 - [Citations](#citations)
+
+---
+
+## Quick guide for graders
+
+| Guideline item | Where in this README |
+|---|---|
+| Installation | [Installation](#installation): three environments, `env.sh`, devkit patch |
+| Data preparation | [Data, checkpoints and devkit](#data-checkpoints-and-devkit), then [Step 1](#step-1-mine-the-critical-scenes-cpu-no-planner-involved) (scene mining) and [Waymo step 1](#running-the-waymo-transfer) (conversion) |
+| Training | [Training and inference](#training-and-inference): none; we evaluate released checkpoints |
+| Inference | [Training and inference](#training-and-inference) and [Step 2](#step-2-run-the-planners-and-score-every-candidate-gpu) |
+| Evaluation | [Step 2](#step-2-run-the-planners-and-score-every-candidate-gpu) (NAVSIM PDM scoring), [Step 3](#step-3-statistics-cpu-analysis-environment), [Step 4](#step-4-figures), [Waymo transfer](#running-the-waymo-transfer) |
+| Dependencies | `requirements.txt`, `requirements/drive-jepa-env.txt`, `requirements/vllm-env.txt` |
+| Datasets and checkpoints not included | [Data, checkpoints and devkit](#data-checkpoints-and-devkit), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Example commands | Steps 1–4 and the Waymo section |
+| Expected outputs and results | [Expected outputs and results](#expected-outputs-and-results) |
+| Final configuration and seeds | [Configuration, seeds and determinism](#configuration-seeds-and-determinism) |
+| Original papers, licences, our changes | [What we wrote and what we reused](#what-we-wrote-and-what-we-reused), [Citations](#citations), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+
+**Compute.** Planner inference needs one GPU (we used one NVIDIA H100 80 GB per run) and the NAVSIM navtest data.
+Everything else (scene mining, statistics, figures) runs on CPU; we used 16 cores. The statistics in Step 3 read
+the planner outputs from Step 2, so they cannot run before it.
 
 ---
 
@@ -221,6 +245,36 @@ Everything below goes under `$NAVSIM_ROOT` (set in `env.sh`), except the WoTE as
 The full navtest camera data is large. The study needs only CAM_F0/L0/R0 (all planners) and the current-frame
 LiDAR (WoTE, DiffusionDrive).
 
+## Training and inference
+
+**Training: none.** The study evaluates planners as their authors released them, so no model is trained or
+fine-tuned. Retraining would change the systems under test. The checkpoints are listed in the table above and in
+[Configuration, seeds and determinism](#configuration-seeds-and-determinism).
+
+**Inference** is the planner run in [Step 2](#step-2-run-the-planners-and-score-every-candidate-gpu)
+(and Waymo step 3). For each scene the planner reads its sensor inputs (cameras; plus the current LiDAR sweep for WoTE and
+DiffusionDrive) and outputs a 4 s trajectory of 8 poses at 2 Hz. `dump_driver.py` wraps the NAVSIM evaluation unchanged and
+also keeps every candidate trajectory the planner considered:
+
+| Planner | Candidates kept | How the executed trajectory is chosen | Decoding |
+|---|---|---|---|
+| Drive-JEPA (perception-based, ViT-L) | 32 | highest own score | deterministic |
+| WoTE | own top 32 of 256 (all 256 in the check runs) | highest reward from the BEV world model | deterministic |
+| DiffusionDrive | 20 modes | highest mode confidence | diffusion noise sampled at test time |
+| AutoVLA | 1 | greedy decoding of action tokens with vLLM (AutoVLA's own inference uses T = 0.01) | greedy |
+
+For the three multi-candidate planners the executed trajectory is the arg-max of the planner's own score; the dump
+records that score so the choice can be checked. A single planner on one split, without candidate dumping, is the
+devkit's standard evaluation, for example WoTE on navtest:
+
+```bash
+source env.sh && cd $NAVSIM_DEVKIT_ROOT
+python navsim/planning/script/run_pdm_score.py train_test_split=navtest agent=wote_agent \
+    agent.checkpoint_path="'$WOTE_ASSETS/epoch=29-step=19950.ckpt'" \
+    metric_cache_path=$NAVSIM_EXP_ROOT/Drive-JEPA-cache/metric_cache \
+    output_dir=$CAP_ROOT/results/wote_navtest experiment_name=wote_navtest   # -> PDMS 88.22
+```
+
 ## Running the navtest study
 
 All steps start from the repository root with `source env.sh`. CPU steps take minutes. Each GPU planner run takes
@@ -285,7 +339,7 @@ python proposal_metrics.py     # strict attribution, coverage, selector error, e
 python matched_control.py      # matched ordinary scenes, moderate tier + families      -> results/matched_control/
 python matched_control_bins.py # matched results for every tier and disjoint band      -> results/matched_control_bins/
 cd ../../cap6614/scripts
-python qualitative_audit.py    # rule-based case sample + renders (needs the devkit env) -> cap6614/results/qualitative_audit/
+python qualitative_audit.py    # failures, selection pairs, rule-based case renders (devkit env) -> cap6614/results/qualitative_audit/
 ```
 
 ### Step 4: figures
