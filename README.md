@@ -119,7 +119,7 @@ Camera images and maps: nuPlan / OpenScene, CC BY-NC-SA 4.0.
 ## Contents
 
 - [Key findings](#key-findings)
-- [Quick guide for graders](#quick-guide-for-graders)
+- [Where to find what](#where-to-find-what)
 - [Repository layout](#repository-layout)
 - [Installation](#installation)
 - [Data, checkpoints and devkit](#data-checkpoints-and-devkit)
@@ -133,7 +133,7 @@ Camera images and maps: nuPlan / OpenScene, CC BY-NC-SA 4.0.
 
 ---
 
-## Quick guide for graders
+## Where to find what
 
 | Guideline item | Where in this README |
 |---|---|
