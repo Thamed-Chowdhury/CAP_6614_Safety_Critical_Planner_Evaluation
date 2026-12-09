@@ -1,7 +1,22 @@
+<div align="center">
+
 # Safety-Critical Evaluation of Driving Planners
 
-Code for the CAP 6614 (Fall 2026) project of Team 11: Md Thamed Bin Zaman Chowdhury, Fazle Rahat, Hafijur Rahman and
-Omar Faruque Siyam.
+**Where do released end-to-end driving planners fail when the scene gets dangerous, and why?**
+
+[![Python](https://img.shields.io/badge/python-3.9%20%7C%203.12-3776AB?logo=python&logoColor=white)](#installation)
+[![PyTorch](https://img.shields.io/badge/PyTorch-planners-EE4C2C?logo=pytorch&logoColor=white)](#installation)
+[![NAVSIM](https://img.shields.io/badge/benchmark-NAVSIM%20v1.1-0E5394)](https://github.com/autonomousvision/navsim)
+[![Waymo](https://img.shields.io/badge/transfer-Waymo%20Open%20v1.4.3-1A9E77)](#running-the-waymo-transfer)
+[![Planners](https://img.shields.io/badge/planners-Drive--JEPA%20%C2%B7%20WoTE%20%C2%B7%20DiffusionDrive%20%C2%B7%20AutoVLA-8E44AD)](#data-checkpoints-and-devkit)
+[![Reproduced](https://img.shields.io/badge/report%20tables-reproduced%20exactly-2EA44F)](#configuration-seeds-and-determinism)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+
+CAP 6614 (Fall 2026) · Team 11 · Md Thamed Bin Zaman Chowdhury, Fazle Rahat, Hafijur Rahman, Omar Faruque Siyam
+
+<img src="docs/figures/study_design.png" width="92%" alt="Study design: planner-independent scene mining, four planners, every candidate scored, proposal vs selection attribution, matched controls">
+
+</div>
 
 The project asks where released end-to-end driving planners fail on safety-critical scenes. A CPU-only **scene miner**
 flags critical scenes from logged tracks alone, using time-to-collision, post-encroachment time, required braking
@@ -23,8 +38,87 @@ No model is trained. All four planners run from their authors' released checkpoi
 
 ---
 
+## Key findings
+
+> **The planners usually *generate* a safe trajectory on critical scenes, then *pick* a riskier one.**
+> On the 302 moderate-tier navtest scenes, 127 of 142 strict failures (89 %) are selection failures, and in 69 % of
+> them the executed trajectory follows the same path as the safe one but drives farther.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**1 · Critical scenes cost every planner.** PDMS on the frozen tiers minus the rest of navtest; the logged human
+driver does *not* drop.
+
+<img src="docs/figures/navtest_tiers.png" alt="PDMS drop on critical tiers">
+
+</td>
+<td width="50%" valign="top">
+
+**2 · The selector errs more on critical scenes.** Share of scenes where a safe candidate existed but was not chosen:
+roughly doubles on critical scenes (+7 to +8 points).
+
+<img src="docs/figures/selector_error.png" alt="Selector error on common vs critical scenes">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**3 · Like-for-like, safety still drops.** Each critical scene against 3 matched ordinary scenes (city, junction,
+speed, density). Longitudinal conflicts (TTC, DRAC) hurt most: −15 to −30 points.
+
+<img src="docs/figures/matched_control.png" alt="Matched-control safe-rate change">
+
+</td>
+<td width="50%" valign="top">
+
+**4 · The error is speed, not path.** Executed vs best-ranked safe candidate for all 127 selection failures:
+same path, median +1.4 m farther over 4 s.
+
+<img src="docs/figures/selection_pairs.png" alt="Executed vs safe candidate">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**5 · Zero-shot on Waymo, every planner loses ground.** Strict safe-scene rate and PDMS, navtest vs 5,255
+human-feasible Waymo scenes.
+
+<img src="docs/figures/waymo_transfer.png" alt="navtest to Waymo transfer">
+
+</td>
+<td width="50%" valign="top">
+
+**6 · What the miner cannot see.** Waymo scene types where planners fail without any flagged interaction, e.g.
+waiting in a queue behind a stationary lead.
+
+<img src="docs/figures/waymo_scene_types.png" alt="Waymo scene types missed by the miner">
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>A rendered case from the qualitative audit</b> (rule-based sample, seed 0)</summary>
+<br>
+
+Drive-JEPA on a narrow Boston street, 6 m/s, cyclist and pedestrians by a parked truck. The executed trajectory
+(red) fails TTC; its own second-ranked candidate (blue, dashed) follows the same path, stops earlier and scores
+PDMS 1.00. Green is the logged human.
+
+<img src="docs/figures/case_drivejepa_selection_failure.png" alt="Drive-JEPA selection failure case">
+
+Camera images and maps: nuPlan / OpenScene, CC BY-NC-SA 4.0.
+</details>
+
+---
+
 ## Contents
 
+- [Key findings](#key-findings)
 - [Repository layout](#repository-layout)
 - [Installation](#installation)
 - [Data, checkpoints and devkit](#data-checkpoints-and-devkit)
@@ -45,6 +139,7 @@ requirements.txt           analysis environment (statistics + figures)
 requirements/              exact versions of the two GPU environments (drive-jepa, vllm)
 devkit_patch/              patch + Hydra configs for the Drive-JEPA NAVSIM v1.1 devkit (apply.sh)
 navsim_tools/              small devkit helpers: GPU health check, PDMS summary, human-agent runner
+docs/figures/              README figures (rendered by cap6614/figures/*.py and qualitative_audit.py)
 
 cap6614/
   scripts/                 scene miner (criticality*.py), map context, tier/matched evaluation (tier_eval.py),

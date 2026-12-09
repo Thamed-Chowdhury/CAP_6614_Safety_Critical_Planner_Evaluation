@@ -16,6 +16,9 @@ repository uses, what is included here, and what we changed. Everything not list
 
 * **nuPlan / OpenScene / NAVSIM navtest** (nuPlan dataset licence, CC BY-NC-SA 4.0). Not included. The
   repository includes scene-level labels we derived from it (`cap6614/data/criticality/`, see the README there).
+  `docs/figures/case_drivejepa_selection_failure.png` shows nuPlan camera images and map data of one navtest
+  scene (token `b5b57305df6f5b99`), shared under the same CC BY-NC-SA 4.0 terms with attribution to Motional
+  (nuPlan) and OpenDriveLab (OpenScene).
 * **Waymo Open Dataset, Perception v1.4.3** (Waymo Dataset License Agreement for Non-Commercial Use). Not included,
   and no Waymo-derived data is included. Every Waymo file is regenerated from the raw segments by the scripts in
   `cap6614/waymo/scripts/`.
